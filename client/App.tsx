@@ -1,16 +1,51 @@
 import "./global.css";
 
+import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { createRoot } from "react-dom/client";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useSearchParams } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import Dashboard from "./pages/Dashboard";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
+
+const MovementPerformance = lazy(() => import("./pages/MovementPerformance"));
+
+function DashboardHome() {
+  const [params, setParams] = useSearchParams();
+  const performance = params.get("view") === "performance";
+  function switchDashboard(next: boolean) {
+    const updated = new URLSearchParams(params);
+    if (next) updated.set("view", "performance");
+    else updated.delete("view");
+    setParams(updated);
+  }
+  return (
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-white">
+      <nav className="flex-shrink-0 flex items-center gap-2 px-3 sm:px-6 py-1.5 border-b border-slate-200 bg-white" aria-label="Dashboard selection">
+        <button type="button" aria-pressed={!performance} onClick={() => switchDashboard(false)}
+          className={`rounded-lg px-3 sm:px-5 py-2 text-xs sm:text-sm font-bold transition-colors ${!performance ? "bg-purple-800 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+          Historical Analysis
+        </button>
+        <button type="button" aria-pressed={performance} onClick={() => switchDashboard(true)}
+          className={`rounded-lg px-3 sm:px-5 py-2 text-xs sm:text-sm font-bold transition-colors ${performance ? "bg-purple-800 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+          Movement Performance
+        </button>
+      </nav>
+      <div className="flex-1 min-h-0 overflow-hidden [&>div]:!h-full [&>div]:!w-full">
+        {performance ? (
+          <Suspense fallback={<div className="flex h-full items-center justify-center text-purple-800 font-semibold">Loading movement performance…</div>}>
+            <MovementPerformance />
+          </Suspense>
+        ) : <Dashboard />}
+      </div>
+    </div>
+  );
+}
 
 const App = () => (
   <ErrorBoundary>
@@ -20,7 +55,7 @@ const App = () => (
         <Sonner />
         <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Routes>
-            <Route path="/" element={<Dashboard />} />
+            <Route path="/" element={<DashboardHome />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
@@ -62,3 +97,4 @@ if (!rootElement) {
   }
   globalThis.__APP_ROOT__.render(<App />);
 }
+
